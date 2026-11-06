@@ -1,0 +1,63 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# AWS SOC Terraform — Example Variable Values (Pay-As-You-Go profile)
+#
+# Tuned for a fully-activated pay-as-you-go account: threat detection on by
+# default (GuardDuty + Security Hub), longer log retention. Still waiting on
+# account activation or on free trial credit? See terraform.tfvars.example
+# instead.
+#
+# Copy this file to terraform.tfvars and fill in your values.
+# terraform.tfvars is git-ignored to prevent committing secrets.
+#
+# Prerequisites:
+#   1. AWS CLI installed and configured: aws configure
+#   2. Verify auth: aws sts get-caller-identity
+#   3. Set a billing alert before deploying:
+#      AWS Console → Billing → Budgets → Create budget ($15/month recommended
+#      — higher than the trial profile since GuardDuty/Security Hub bill per
+#      GB analyzed / per finding once enabled)
+# ─────────────────────────────────────────────────────────────────────────────
+
+# AWS region. us-east-1 has the broadest service availability.
+region = "us-east-1"
+
+# Short prefix for all resource names (lowercase, 2-6 chars).
+prefix = "soc"
+
+# Environment label applied as a tag to every resource.
+environment = "lab"
+
+# ── Network ──────────────────────────────────────────────────────────────────
+
+vpc_cidr               = "10.0.0.0/16"
+management_subnet_cidr = "10.0.1.0/24"
+workload_subnet_cidr   = "10.0.2.0/24"
+
+# ── Compute ──────────────────────────────────────────────────────────────────
+
+# t3.micro remains Free Tier eligible for 12 months regardless of subscription
+# type. Bump to t3.small/t3.medium below if you want more headroom for
+# detection-engineering workloads — that's a workload choice, not a
+# trial-vs-PAYG one.
+instance_type = "t3.micro"
+
+# Generate with: ssh-keygen -t rsa -b 4096 -f ~/.ssh/aws_soc_key
+# Then paste the contents of ~/.ssh/aws_soc_key.pub below.
+# Note: primary access is via SSM Session Manager — no inbound SSH port is open.
+admin_ssh_public_key = "ssh-rsa AAAA..."
+
+# ── Monitoring ───────────────────────────────────────────────────────────────
+
+# Longer retention than the trial profile — not trying to hug the CloudWatch
+# Free Tier's 5 GB/month ingestion ceiling as tightly.
+log_retention_days = 90
+
+# Fully-activated accounts won't hit SubscriptionRequiredException, so enable
+# GuardDuty + Security Hub from the start instead of waiting/toggling later.
+enable_threat_detection = true
+
+# ── Extra Tags ───────────────────────────────────────────────────────────────
+
+tags = {
+  owner = "your-github-username"
+}
