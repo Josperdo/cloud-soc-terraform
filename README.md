@@ -180,18 +180,19 @@ sudo apt install make          # Linux
 
 ## Quick Start
 
-**Azure** ships two tfvars profiles — pick whichever matches your account:
+**Both Azure and AWS** ship two tfvars profiles each — pick whichever matches your account:
 
 | Profile | File | Use when |
 |---|---|---|
 | Free trial | `terraform.tfvars.example` | New account, stretching free trial credit |
 | Pay-as-you-go | `terraform.tfvars.payg.example` | Fully-activated account, not optimizing for trial credit |
 
-The PAYG profile enables Standard-SKU Bastion (native client + IP-based
+The Azure PAYG profile enables Standard-SKU Bastion (native client + IP-based
 connect) and longer log retention by default — see
-[Cost Estimate](#cost-estimate) for the delta. Both are plain `cp` swaps into
-`terraform.tfvars`; nothing else changes. (An AWS pay-as-you-go profile is in
-progress and not yet available.)
+[Cost Estimate](#cost-estimate) for the delta. The AWS PAYG profile enables
+GuardDuty and Security Hub by default (instead of waiting on account
+activation) and bumps log retention to 90 days. Both clouds' PAYG profiles
+are plain `cp` swaps into `terraform.tfvars`; nothing else changes.
 
 ### Azure
 
@@ -300,9 +301,7 @@ make destroy target=aws
 | CloudWatch Logs | 5 GB/month | ~$0.50/GB |
 | SSM Session Manager | Always free | Free |
 
-> AWS lab costs are **near zero** within Free Tier limits. Set a $5/month billing alert in AWS Budgets and run `terraform destroy` after each session. If using GuardDuty or Security Hub, destroy before day 30 on new accounts.
-
-*(A pay-as-you-go tfvars profile for AWS — GuardDuty + Security Hub on by default — is in progress and not yet available.)*
+> AWS lab costs are **near zero** within Free Tier limits. Set a $5/month billing alert in AWS Budgets and run `terraform destroy` after each session. If using GuardDuty or Security Hub, destroy before day 30 on new accounts. On the pay-as-you-go profile (GuardDuty + Security Hub on by default), a $15/month budget alert is recommended instead — see `terraform.tfvars.payg.example`.
 
 ---
 
@@ -359,7 +358,6 @@ multi-cloud-soc-terraform/
 
 ## Roadmap
 
-- [ ] AWS pay-as-you-go tfvars profile (GuardDuty + Security Hub on by default) — in progress, pending live test
 - [ ] Additional KQL detection rules mapped to MITRE ATT&CK
 - [ ] AWS CloudWatch metric alarms for GuardDuty finding severity
 - [ ] Terraform remote state configuration (Azure Blob / S3 backend)
