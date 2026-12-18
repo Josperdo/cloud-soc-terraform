@@ -64,9 +64,9 @@ locals {
       severity    = "Medium"
       mitre       = "T1548.003"
       tactic      = "Privilege Escalation"
-      description = "3+ failed sudo authentications in 15 minutes."
+      description = "Repeated failed sudo authentication in 15 minutes. Each failed sudo command logs 2 lines (one PAM failure, one attempt summary), so 3+ lines means at least 2 failed commands."
       log_groups  = ["auth"]
-      pattern     = "\"pam_unix(sudo:auth): authentication failure\""
+      pattern     = "?\"pam_unix(sudo:auth): authentication failure\" ?\"incorrect password attempt\""
       threshold   = 3
       period      = 900
     }
