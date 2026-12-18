@@ -76,9 +76,9 @@ locals {
       severity    = "Medium"
       mitre       = "T1053.003"
       tactic      = "Persistence"
-      description = "A non-root user installed or replaced a crontab."
+      description = "A non-root user installed or replaced a crontab. Only the exact root entry is excluded, so names like rootkit still alert."
       log_groups  = ["syslog"]
-      pattern     = "\"crontab\" \"REPLACE\" -root"
+      pattern     = "\"crontab\" \"REPLACE\" -\"(root) REPLACE (root)\""
       threshold   = 1
       period      = 300
     }
