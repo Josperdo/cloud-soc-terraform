@@ -162,9 +162,9 @@ locals {
       severity    = "High"
       mitre       = "T1562.008"
       tactic      = "Defense Evasion"
-      description = "CloudTrail was stopped, deleted, or reconfigured (CIS AWS 4.5)."
+      description = "CloudTrail was stopped, restarted, deleted, or reconfigured (CIS AWS 4.5). A trail can't deliver its own StopLogging event, so the StartLogging that follows a stop is what usually fires this."
       log_groups  = ["cloudtrail"]
-      pattern     = "{ ($.eventName = \"StopLogging\") || ($.eventName = \"DeleteTrail\") || ($.eventName = \"UpdateTrail\") }"
+      pattern     = "{ ($.eventName = \"StopLogging\") || ($.eventName = \"StartLogging\") || ($.eventName = \"DeleteTrail\") || ($.eventName = \"UpdateTrail\") }"
       threshold   = 1
       period      = 300
     }
