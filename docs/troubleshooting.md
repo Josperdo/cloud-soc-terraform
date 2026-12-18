@@ -260,6 +260,109 @@ Review the actual message text and update the `has_any` list in the rule's KQL i
 
 ---
 
+## AWS Issues
+
+### `aws` or `terraform` fails with an expired token / "Unable to locate credentials"
+
+**Root cause:** IAM Identity Center (SSO) credentials are temporary (8 hours in this lab's setup).
+
+**Fix:**
+```bash
+aws sso login                          # opens a browser to re-approve
+aws sts get-caller-identity            # Arn should contain AWSReservedSSO_
+```
+If your SSO profile isn't the default, set `AWS_PROFILE` (PowerShell: `$env:AWS_PROFILE = "<profile>"`).
+
+---
+
+### `SubscriptionRequiredException` for GuardDuty or Security Hub
+
+**Root cause:** New accounts can take up to 24 hours to fully activate after card verification.
+
+**Fix:** Deploy with `enable_threat_detection = false` (the free-trial profile's default), then set it to `true` and re-apply once activated.
+
+---
+
+### `TargetNotConnected` when starting an SSM session
+
+**Root cause:** The SSM agent is installed by cloud-init on first boot, a few minutes after `terraform apply` finishes.
+
+**Fix:** Wait 5–10 minutes. Check registration:
+```bash
+aws ssm describe-instance-information \
+  --filters Key=InstanceIds,Values=$(terraform output -raw instance_id) \
+  --query 'InstanceInformationList[0].PingStatus'
+# "Online" = ready
+```
+
+If the error mentions `SessionManagerPlugin`, install the [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html) on your laptop.
+
+---
+
+### No alert emails arrive
+
+**Root cause 1:** The SNS email subscription was never confirmed. Alarms change state, but SNS has nowhere to deliver.
+
+```bash
+aws sns list-subscriptions-by-topic --topic-arn $(terraform output -raw alerts_topic_arn) \
+  --query 'Subscriptions[].SubscriptionArn'
+# "PendingConfirmation" = click the link in the "AWS Notification - Subscription Confirmation" email
+```
+
+**Root cause 2:** The alarm was already in ALARM. Alarms notify only on a **state change**. Activity that happens while an alarm is still in ALARM from an earlier event doesn't send a new email. Wait for it to return to OK (one quiet period), then repeat the simulation.
+
+**Root cause 3:** `alert_email` was empty at deploy time, so no subscription exists. Set it in `terraform.tfvars` and re-apply.
+
+---
+
+### Two alarms are already in ALARM right after deploy
+
+**Expected.** cloud-init creates the `ubuntu` user and adds it to `sudo` at first boot. The CloudWatch agent install creates `cwagent`, the snap install creates `lxd`, and the first SSM connect creates `ssm-user`. "New local account" and "sudo group add" correctly detect all of these. They reset to OK after one quiet period.
+
+---
+
+### auditd events never reach syslog (audit 3.x)
+
+**Symptom:** `sudo grep -c 'type=SYSCALL' /var/log/syslog` returns `0` even though `auditctl -l` shows rules loaded and `/var/log/audit/audit.log` is full of events.
+
+**Root cause:** On audit 2.x, the syslog dispatcher was built in (`path = builtin_syslog`, `type = builtin`). Ubuntu 22.04 ships **audit 3.0.7**, where it's a separate program. auditd doesn't fail on the old setting; it logs one line at startup and carries on without forwarding:
+```bash
+journalctl -u auditd | grep -i builtin
+# auditd[...]: Unknown builtin builtin_syslog
+```
+
+**Fix (already applied in both clouds' cloud-init):**
+```
+# /etc/audit/plugins.d/syslog.conf
+active = yes
+direction = out
+path = /sbin/audisp-syslog
+type = always
+args = LOG_LOCAL6
+format = string
+```
+On a running VM, write that file and run `sudo service auditd restart`. (Use `service`, because `systemctl restart auditd` is refused by design.)
+
+**Impact:** The Sentinel rules match syslog text rather than audit keys, so Azure detection results don't depend on this. On AWS, the systemd detection also matches `systemctl enable` lines as a fallback.
+
+---
+
+### CloudTrail tampering alarm doesn't fire after `stop-logging`
+
+**Root cause:** A stopped trail can't deliver its own `StopLogging` event. It's visible in CloudTrail Event history (`aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventName,AttributeValue=StopLogging`) but never reaches the CloudWatch log group.
+
+**Behaviour:** The detection also matches `StartLogging`, so it fires 3–15 minutes after the trail is **restarted**. A trail stopped and never restarted needs a "log source went silent" alarm (on the roadmap).
+
+---
+
+### A detection didn't fire after changing its pattern
+
+**Root cause:** Metric filters aren't retroactive. They only evaluate log events that arrive after the filter is created or changed.
+
+**Fix:** Re-run the simulation. To check a pattern against known lines first, use `aws logs test-metric-filter` (see [aws-detection-reference.md](aws-detection-reference.md#testing-a-pattern-before-deploying)).
+
+---
+
 ## Cost / Billing Issues
 
 ### Unexpected charges after the lab
@@ -278,7 +381,16 @@ az resource list -g <prefix>-soc-rg -o table
 # Should return "No resources found in <prefix>-soc-rg"
 ```
 
-If the resource group itself remains after `terraform destroy`, delete it manually:
+**AWS:** confirm nothing remains after `make destroy target=aws`:
+```bash
+cd environments/aws && terraform state list          # should print nothing
+aws cloudwatch describe-alarms --alarm-name-prefix soc- --query 'length(MetricAlarms)'   # 0
+aws ec2 describe-instances --filters Name=tag:project,Values=multi-cloud-soc \
+  Name=instance-state-name,Values=running --query 'length(Reservations)'                   # 0
+```
+The KMS key used for SNS encryption stays in "Pending deletion" for 7 days, which is normal and free.
+
+If the Azure resource group itself remains after `terraform destroy`, delete it manually:
 ```bash
 az group delete -n <prefix>-soc-rg --yes --no-wait
 ```
@@ -302,8 +414,10 @@ az group delete -n <prefix>-soc-rg --yes --no-wait
 
 ## Getting Further Help
 
+- **Terraform AWS provider docs:** https://registry.terraform.io/providers/hashicorp/aws/latest/docs
+- **CloudWatch metric filter syntax:** https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/FilterAndPatternSyntax.html
 - **Terraform AzureRM docs:** https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs
 - **Sentinel documentation:** https://learn.microsoft.com/en-us/azure/sentinel/
 - **Azure Monitor Agent troubleshooting:** https://learn.microsoft.com/en-us/azure/azure-monitor/agents/azure-monitor-agent-troubleshoot-linux-vm
 - **Log Analytics KQL reference:** https://learn.microsoft.com/en-us/azure/data-explorer/kql-quick-reference
-- **Open an issue:** https://github.com/Josperdo/azure-soc-terraform/issues
+- **Open an issue:** https://github.com/Josperdo/cloud-soc-terraform/issues
