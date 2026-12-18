@@ -243,7 +243,7 @@ resource "aws_kms_key" "alerts" {
 }
 
 resource "aws_kms_alias" "alerts" {
-  name          = "alias/${var.prefix}-soc-alerts"
+  name          = "alias/${var.prefix}-alerts"
   target_key_id = aws_kms_key.alerts.key_id
 }
 
@@ -252,7 +252,7 @@ resource "aws_kms_alias" "alerts" {
 # findings publish here.
 
 resource "aws_sns_topic" "alerts" {
-  name              = "${var.prefix}-soc-alerts"
+  name              = "${var.prefix}-alerts"
   kms_master_key_id = aws_kms_key.alerts.arn
   tags              = var.tags
 }
@@ -389,7 +389,7 @@ resource "aws_cloudwatch_event_target" "guardduty_sns" {
 # raw-log SOC dashboard in the monitoring module.
 
 resource "aws_cloudwatch_dashboard" "detections" {
-  dashboard_name = "${var.prefix}-soc-detections"
+  dashboard_name = "${var.prefix}-detections"
 
   dashboard_body = jsonencode({
     widgets = [
