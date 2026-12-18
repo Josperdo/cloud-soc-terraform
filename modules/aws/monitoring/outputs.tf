@@ -22,3 +22,18 @@ output "dashboard_url" {
   description = "URL to the CloudWatch SOC dashboard."
   value       = "https://${var.region}.console.aws.amazon.com/cloudwatch/home?region=${var.region}#dashboards:name=${aws_cloudwatch_dashboard.soc.dashboard_name}"
 }
+
+output "auth_log_group_name" {
+  description = "CloudWatch Log Group name for /var/log/auth.log. Consumed by the detections module."
+  value       = aws_cloudwatch_log_group.auth.name
+}
+
+output "syslog_log_group_name" {
+  description = "CloudWatch Log Group name for /var/log/syslog. Consumed by the detections module."
+  value       = aws_cloudwatch_log_group.syslog.name
+}
+
+output "cloudtrail_log_group_name" {
+  description = "CloudWatch Log Group name for CloudTrail events. Consumed by the detections module."
+  value       = aws_cloudwatch_log_group.cloudtrail.name
+}

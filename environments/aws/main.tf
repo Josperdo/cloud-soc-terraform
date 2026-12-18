@@ -66,3 +66,26 @@ module "bastion" {
   cloudwatch_log_group_name = module.monitoring.ssm_sessions_log_group_name
   tags                      = local.common_tags
 }
+
+# ─── Detections ──────────────────────────────────────────────────────────────
+# CloudWatch metric filters + alarms (parity with the Sentinel analytics rules),
+# SNS alerting, and GuardDuty findings routed via EventBridge.
+
+module "detections" {
+  source = "../../modules/aws/detections"
+
+  prefix = var.prefix
+  region = var.region
+
+  log_group_names = {
+    auth         = module.monitoring.auth_log_group_name
+    syslog       = module.monitoring.syslog_log_group_name
+    ssm_sessions = module.monitoring.ssm_sessions_log_group_name
+    cloudtrail   = module.monitoring.cloudtrail_log_group_name
+  }
+
+  alert_email             = var.alert_email
+  enable_guardduty_alerts = var.enable_threat_detection
+  guardduty_min_severity  = var.guardduty_min_severity
+  tags                    = local.common_tags
+}
