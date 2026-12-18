@@ -65,8 +65,8 @@ write_files:
     content: |
       active = yes
       direction = out
-      path = builtin_syslog
-      type = builtin
+      path = /sbin/audisp-syslog
+      type = always
       args = LOG_LOCAL6
       format = string
 
