@@ -56,6 +56,17 @@ log_retention_days = 90
 # GuardDuty + Security Hub from the start instead of waiting/toggling later.
 enable_threat_detection = true
 
+# ── Detections ───────────────────────────────────────────────────────────────
+
+# Email for SOC alerts (CloudWatch detection alarms + GuardDuty findings).
+# AWS sends a confirmation link after deploy; alerts only arrive once you click it.
+# Leave empty to skip the email subscription.
+alert_email = ""
+
+# Minimum GuardDuty severity routed to the alerts topic (4 = Medium, 7 = High).
+# Only used when enable_threat_detection = true.
+guardduty_min_severity = 4
+
 # ── Extra Tags ───────────────────────────────────────────────────────────────
 
 tags = {

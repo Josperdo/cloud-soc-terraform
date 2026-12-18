@@ -61,6 +61,23 @@ output "soc_dashboard_url" {
   value       = module.monitoring.dashboard_url
 }
 
+# ─── Detections ──────────────────────────────────────────────────────────────
+
+output "alerts_topic_arn" {
+  description = "ARN of the SNS topic receiving all detection alerts."
+  value       = module.detections.alerts_topic_arn
+}
+
+output "detection_alarm_names" {
+  description = "CloudWatch alarm name for each detection."
+  value       = module.detections.alarm_names
+}
+
+output "detections_dashboard_url" {
+  description = "URL to the CloudWatch detections dashboard."
+  value       = module.detections.dashboard_url
+}
+
 # ─── SSM Connect Helper ───────────────────────────────────────────────────────
 # Print the exact command needed to start an SSM session after deploy.
 

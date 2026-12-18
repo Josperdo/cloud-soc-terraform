@@ -56,15 +56,17 @@ write_files:
       # Make the ruleset immutable — requires reboot to change
       -e 2
 
-  # audisp-syslog plugin — routes auditd events to syslog
+  # audisp-syslog plugin — routes auditd events to syslog.
+  # audit 3.x (Ubuntu 22.04) runs this as an external program; the audit 2.x
+  # "builtin_syslog" setting is rejected with "Unknown builtin builtin_syslog".
   - path: /etc/audit/plugins.d/syslog.conf
     owner: root:root
     permissions: "0640"
     content: |
       active = yes
       direction = out
-      path = builtin_syslog
-      type = builtin
+      path = /sbin/audisp-syslog
+      type = always
       args = LOG_LOCAL6
       format = string
 

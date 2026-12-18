@@ -4,6 +4,8 @@ All 10 detection rules deployed by this lab target the **Syslog** table in Log A
 
 You can run any query here directly in **Log Analytics → Logs** to validate it against real data before the Sentinel rule fires.
 
+> **AWS equivalents:** the same 10 behaviours are implemented as CloudWatch metric filters and alarms. See [aws-detection-reference.md](aws-detection-reference.md).
+
 ---
 
 ## Syslog Table Schema
@@ -371,7 +373,7 @@ This rule should not need tuning — the patterns are very specific to attack to
 To add a new rule:
 
 1. Write and validate the KQL in Log Analytics → Logs against real data
-2. Add a new `azurerm_sentinel_alert_rule_scheduled` block to `modules/monitoring/analytics_rules.tf`
+2. Add a new `azurerm_sentinel_alert_rule_scheduled` block to `modules/azure/monitoring/analytics_rules.tf`
 3. Follow the existing naming pattern: `<prefix>-rule-<short-description>`
 4. Include:
    - `depends_on = [azurerm_sentinel_log_analytics_workspace_onboarding.this]`

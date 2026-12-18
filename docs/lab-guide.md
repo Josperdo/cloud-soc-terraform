@@ -1,6 +1,6 @@
 # Lab Guide — Azure SOC Terraform
 
-This guide walks you through the entire lab from zero to a working, detection-capable cloud SOC. It's layered: follow the numbered sections in order if you're new to any of these topics, or jump to the section you need if you already have context.
+This guide walks you through the entire lab from zero to a working, detection-capable cloud SOC. Sections 0–6 cover Azure. [Section 7](#section-7--the-aws-side) covers the AWS deployment and how its design maps to Azure. It's layered: follow the numbered sections in order if you're new to any of these topics, or jump to the section you need if you already have context.
 
 ---
 
@@ -389,6 +389,73 @@ Once you've completed the core lab, here are high-value extensions in order of c
 - **Add watchlists** — import a list of known-bad IPs from a threat intel feed and join against it in KQL
 - **Add a second VM** — a "management" VM in the management-subnet, and adjust the detection rules to cover lateral movement between it and the workload VM
 - **Implement Terraform remote state** — move `terraform.tfstate` to Azure Blob Storage with state locking via Azure Cosmos DB
+
+---
+
+## Section 7 — The AWS Side
+
+The AWS deployment builds the same SOC from AWS-native parts: same target OS, same hardening, same 10 detection behaviours. Comparing the two is where most of the learning is.
+
+### Deploy it
+
+```bash
+aws sso login                                   # or any credentials with admin on a lab account
+cd environments/aws
+cp terraform.tfvars.payg.example terraform.tfvars   # or terraform.tfvars.example for a new account
+# set admin_ssh_public_key and alert_email
+cd ../.. && make deploy target=aws
+```
+
+Confirm the SNS subscription email, wait 5–10 minutes, then follow the [AWS attack simulation](attack-simulation.md#aws-attack-simulation).
+
+### Why SSM Session Manager instead of a bastion host?
+
+Azure Bastion is a managed host in your VNet; you pay for it by the hour (~$140/month on Basic). SSM Session Manager has no host at all. The SSM agent on the instance makes an **outbound** HTTPS connection to AWS, and your shell runs over that connection. Result: **zero inbound ports** (the security group allows no ingress at all), no bastion cost, IAM-controlled access, and a full transcript of every command in `/soc-lab/ssm-sessions`. That transcript is itself a detection data source.
+
+### Why an IAM instance profile?
+
+It's the AWS equivalent of the Azure VM's managed identity. The instance gets temporary credentials from the metadata service. No keys are stored on disk. IMDSv2 is enforced (`http_tokens = "required"`) so a server-side request forgery bug can't simply read those credentials. The role has only two managed policies: SSM core and CloudWatch agent.
+
+### Why metric filters + alarms instead of a SIEM?
+
+AWS has no direct equivalent of Sentinel scheduled rules that run queries over a log store. The native pattern is:
+
+1. **Metric filter:** a pattern evaluated on every log event as it arrives, publishing a count
+2. **Alarm:** a threshold on that count over a window
+3. **SNS:** notification when the alarm changes state
+
+It's cheaper and faster than scheduled KQL (near-real-time, no query cost), but less expressive: no joins, no `summarize by` entity. [aws-detection-reference.md](aws-detection-reference.md) covers the trade-offs and the Logs Insights queries used for triage instead.
+
+### Why a customer-managed KMS key for one SNS topic?
+
+Encrypting the topic is a best practice (checkov `CKV_AWS_26`), but CloudWatch alarms and EventBridge **can't publish to a topic encrypted with the AWS-managed `aws/sns` key**, because that key's policy can't be edited to trust them. So the lab creates its own key whose policy grants exactly `kms:Decrypt` and `kms:GenerateDataKey*` to those two services. It costs ~$1/month, prorated hourly, so pennies for a lab session.
+
+### Why CIS control-plane detections?
+
+Host logs only see the instance. CloudTrail sees the AWS account: who disabled logging, who used root, who logged in without MFA. These three come from the CIS AWS Foundations Benchmark monitoring section and are standard in real AWS environments. Azure's equivalent (Activity Log detections) isn't implemented in this lab yet.
+
+### What the live test taught
+
+Running the full simulation against a real deployment found three bugs that static checks (fmt, validate, tfsec, checkov) and pattern unit tests didn't:
+
+| Finding | Lesson |
+|---|---|
+| auditd's syslog forwarder used an audit 2.x setting that audit 3.x ignores, so audit events never reached either SIEM | "Service running" ≠ "data arriving". Verify each log source end to end. |
+| PAM logs one sudo failure per *command*, not per wrong password | Thresholds have to be based on what the OS really logs, not on assumptions. |
+| A stopped CloudTrail trail can't deliver its own `StopLogging` event | A detection that depends on the system being attacked has a blind spot exactly when it matters. |
+
+Details and fixes are in [troubleshooting.md](troubleshooting.md#aws-issues).
+
+### Azure ↔ AWS cheat sheet
+
+| Task | Azure | AWS |
+|---|---|---|
+| Shell on the VM | `az network bastion ssh …` | `aws ssm start-session --target <id>` |
+| Search logs | Log Analytics → KQL | CloudWatch → Logs Insights |
+| See detections | Sentinel → Analytics / `SecurityAlert` | CloudWatch → Alarms / `<prefix>-detections` dashboard |
+| Get notified | Sentinel incident | SNS email |
+| Managed threat detection | Defender for Cloud (not deployed) | GuardDuty |
+| Tear down | `make destroy target=azure` | `make destroy target=aws` |
 
 ---
 

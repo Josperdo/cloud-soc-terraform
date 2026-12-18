@@ -81,3 +81,17 @@ variable "log_retention_days" {
     error_message = "log_retention_days must be between 1 and 3653."
   }
 }
+
+# ─── Detections ──────────────────────────────────────────────────────────────
+
+variable "alert_email" {
+  description = "Email subscribed to the SOC alerts SNS topic. Leave empty to skip; confirm the AWS email after deploy."
+  type        = string
+  default     = ""
+}
+
+variable "guardduty_min_severity" {
+  description = "Minimum GuardDuty finding severity routed to the alerts topic (4 = Medium, 7 = High)."
+  type        = number
+  default     = 4
+}
